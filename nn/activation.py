@@ -1,8 +1,14 @@
 import mlx.core as mx
+import math
+from typing import Callable
+
+# Activation type
+Activation = Callable[[mx.array], mx.array]
 
 # Constant for the sqrt(2 / pi)
-_SQRT_2dPI: mx.array = mx.sqrt(mx.array(2 / mx.pi))
+_SQRT_2dPI: float = math.sqrt(2 / math.pi)
 
+# Implementation
 def GELU(x: mx.array, c: float = 0.044715) -> mx.array:
     """Gaussian Error Linear Unit, tanh approximation.
 
