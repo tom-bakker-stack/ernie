@@ -55,4 +55,4 @@ def softmax(x: mx.array, axis: int = -1) -> mx.array:
     # Computing the exponent for softmax using log-sum-exp 
     e = mx.exp(x - x.max(axis=axis, keepdims=True))
     # Computing softmax
-    return e / e.sum(axis=axis)
+    return e / e.sum(axis=axis, keepdims=True)

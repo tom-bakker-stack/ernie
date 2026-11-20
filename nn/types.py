@@ -4,5 +4,5 @@ from typing import Callable, TypedDict, NotRequired
 # Activation type
 Activation = Callable[[mx.array], mx.array]
 
-class Params(TypedDict):
+class Config(TypedDict):
     id: NotRequired[str] 
