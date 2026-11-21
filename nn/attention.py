@@ -23,6 +23,9 @@ class MultiHeadAttentionConfig(Config):
         Output projection of shape ``(h * d_k, d_model)``.
     act : Activation, default softmax
         Normalisation of the scores over the keys (last axis).
+    M : mx.array or float, default 0
+        Additive mask on the scores, broadcast to ``(h, n, n)``; ``-inf``
+        blocks a key, ``0`` keeps it.
     """
 
     W_Q : mx.array
@@ -63,7 +66,7 @@ class MultiHeadAttention:
     @staticmethod
     @config_parse
     def attention(Q: mx.array, K: mx.array, V: mx.array, act: Activation, M: mx.array | float = 0) -> mx.array:
-        """Scaled dot-product attention ``act(Q K^T / sqrt(d_k)) V``, per head.
+        """Scaled dot-product attention ``act(Q K^T / sqrt(d_k) + M) V``, per head.
 
         Parameters
         ----------
@@ -73,6 +76,8 @@ class MultiHeadAttention:
             Normalisation of the scores over the last axis. ``mx.softmax``
             without ``axis`` normalises over the whole array; pass ``softmax``
             from ``nn.activation``.
+        M : mx.array or float, default 0
+            Additive mask on the scores, broadcast to ``(..., n, n)``.
 
         Returns
         -------
@@ -106,6 +111,8 @@ class MultiHeadAttention:
             Normalisation of the scores over the keys.
         W_O : mx.array
             Output projection of shape ``(h * d_k, d_model)``.
+        M : mx.array or float, default 0
+            Additive mask on the scores, broadcast to ``(h, n, n)``.
 
         Returns
         -------
