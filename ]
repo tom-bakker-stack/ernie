@@ -1,0 +1,20 @@
+import mlx.core as mx
+from nn.attention import Attention, AttentionConfig
+from nn.util import kaiming
+
+d_model = 16
+h = 4
+d_k = d_model // h
+n = 1000
+print(d_model, h, d_k)
+
+
+
+wq = kaiming(d_model, d_k)
+wk = kaiming(d_model, d_k)
+wv = kaiming(d_model, d_k)
+c = AttentionConfig(d_model, d_k, wq, wk, wv)
+
+X = kaiming(n, d_model)
+
+print(Attention.f(X, **c))
