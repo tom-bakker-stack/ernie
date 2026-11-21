@@ -1,10 +1,12 @@
 import mlx.core as mx
 
-from typing import NotRequired, overload
-from .dtypes import Config, Activation
+from typing import Any, overload
+from dataclasses import dataclass
+from .dtypes import Activation, Config
 
+@dataclass
 class LinearConfig(Config):
-    """Parameters of a linear layer, passed as ``Linear.f(X, config)``.
+    """Parameters of a linear layer, passed as ``Linear.f(X, config)`` or ``**config``.
 
     Attributes
     ----------
@@ -14,19 +16,22 @@ class LinearConfig(Config):
         Bias, broadcast to ``(..., n_out)``.
     act : Activation, optional
         Activation applied to the output.
-    id : str, optional
-        Name of the layer, inherited from ``Config``.
     """
 
     W: mx.array
-    b: NotRequired[mx.array | float]
-    act: NotRequired[Activation]
+    b: mx.array | float | None = None
+    act: Activation | None = None
+
 
 class Linear:
 
     @overload
     @staticmethod
     def f(X: mx.array, W: LinearConfig) -> mx.array: ...
+
+    @overload
+    @staticmethod
+    def f(X: mx.array, W: dict[str, Any]) -> mx.array: ...
 
     @overload
     @staticmethod
@@ -47,7 +52,7 @@ class Linear:
     @staticmethod
     def f(
         X: mx.array,
-        W: mx.array | LinearConfig,
+        W: mx.array | LinearConfig | dict[str, Any],
         b: mx.array | float | None = None,
         act: Activation | None = None,
     ) -> mx.array:
@@ -57,9 +62,10 @@ class Linear:
         ----------
         X : mx.array
             Input of shape ``(..., n_in)``.
-        W : mx.array or LinearConfig
-            Weights of shape ``(n_in, n_out)``, or a config that holds
-            ``W``, ``b`` and ``act``. With a config, ``b`` and ``act`` are ignored.
+        W : mx.array, LinearConfig or dict
+            Weights of shape ``(n_in, n_out)``, or a config or dict that holds
+            ``W`` and optionally ``b`` and ``act``. With a config or dict, the
+            ``b`` and ``act`` arguments are ignored.
         b : mx.array or float, optional
             Bias, broadcast to ``(..., n_out)``.
         act : Activation, optional
@@ -77,12 +83,14 @@ class Linear:
         [4.0, 4.0]
         >>> Linear.f(X, W, act=mx.sigmoid).tolist() == mx.sigmoid(mx.array([3.0, 3.0])).tolist()
         True
-        >>> Linear.f(X, LinearConfig(W=W, b=1.0, id="l1")).tolist()
+        >>> Linear.f(X, LinearConfig(W=W, b=1.0)).tolist()
+        [4.0, 4.0]
+        >>> Linear.f(X, {"W": W, "b": 1.0}).tolist()
         [4.0, 4.0]
         """
-        # Unpack a config; TypedDicts are plain dicts at runtime
-        if isinstance(W, dict):
-            W, b, act = W["W"], W.get("b"), W.get("act")
+        # Forward a config or dict as keyword arguments
+        if isinstance(W, (Config, dict)):
+            return Linear.f(X, **W)
         # Linear projection
         y = X @ W
         # Add bias if present
