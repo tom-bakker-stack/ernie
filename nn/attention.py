@@ -15,7 +15,15 @@ class QKV(NamedTuple):
 
 
 @config_parse
-def qkv_projection(X: mx.array, W_Q: mx.array, W_K: mx.array, W_V: mx.array) -> QKV:
+def qkv_projection(
+    X: mx.array,
+    W_Q: mx.array,
+    W_K: mx.array,
+    W_V: mx.array,
+    b_Q: mx.array | float = 0,
+    b_K: mx.array | float = 0,
+    b_V: mx.array | float = 0
+) -> QKV:
     """Project the input to queries, keys and values for every head.
 
     Parameters
@@ -24,13 +32,15 @@ def qkv_projection(X: mx.array, W_Q: mx.array, W_K: mx.array, W_V: mx.array) -> 
         Input of shape ``(n, d_model)``.
     W_Q, W_K, W_V : mx.array
         Projections of shape ``(h, d_model, d_k)``.
+    b_Q, b_K, b_V : mx.array or float, default 0
+        Biases of shape ``(h, 1, d_k)``.
 
     Returns
     -------
     QKV
         ``Q``, ``K`` and ``V``, each of shape ``(h, n, d_k)``.
     """
-    return QKV( Q = X @ W_Q, K = X @ W_K, V = X @ W_V )
+    return QKV( Q = X @ W_Q + b_Q, K = X @ W_K + b_K, V = X @ W_V + b_V )
 
 
 @config_parse
@@ -73,7 +83,11 @@ def multi_head_attention(
     W_V : mx.array,
     W_O : mx.array,
     act : Activation = softmax,
-    M   : mx.array | float = 0
+    M   : mx.array | float = 0,
+    b_Q : mx.array | float = 0,
+    b_K : mx.array | float = 0,
+    b_V : mx.array | float = 0,
+    b_O : mx.array | float = 0
 ) -> mx.array:
     """Multi-head self-attention: attend per head, concatenate, project.
 
@@ -89,6 +103,10 @@ def multi_head_attention(
         Normalisation of the scores over the keys.
     M : mx.array or float, default 0
         Additive mask on the scores, broadcast to ``(h, n, n)``.
+    b_Q, b_K, b_V : mx.array or float, default 0
+        Query, key and value biases of shape ``(h, 1, d_k)``.
+    b_O : mx.array or float, default 0
+        Output bias of shape ``(d_model,)``.
 
     Returns
     -------
@@ -102,10 +120,10 @@ def multi_head_attention(
     [16.0, 16.0, 16.0, 16.0]
     """
     # Key query value projections
-    C = qkv_projection(X, W_Q, W_K, W_V)
+    C = qkv_projection(X, W_Q, W_K, W_V, b_Q, b_K, b_V)
     # Attention operation
     Z = scaled_dot_product_attention(*C, act=act, M=M)
     # The dimensions (head, tokens, head dimensions)
     (h, n, d_k) = Z.shape
     # Multihead attention
-    return Z.transpose(1, 0, 2).reshape(n, d_k*h) @ W_O
+    return Z.transpose(1, 0, 2).reshape(n, d_k*h) @ W_O + b_O
