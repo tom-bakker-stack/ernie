@@ -4,7 +4,6 @@ import math
 # Constant for the sqrt(2 / pi)
 _SQRT_2dPI: float = math.sqrt(2 / math.pi)
 
-# Implementation
 def GELU(x: mx.array, c: float = 0.044715) -> mx.array:
     """Gaussian Error Linear Unit, tanh approximation.
 
