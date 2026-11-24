@@ -97,4 +97,29 @@ def adamW(
     )
 
 def linear_warmup_decay(t: int, T_w: int, T: int) -> float:
+    """Learning-rate multiplier: linear rise to 1, then linear fall to 0.
+
+    ``eta(t) = t / T_w`` for ``t <= T_w``, else ``(T - t) / (T - T_w)``.
+    The warmup keeps the first steps small while Adam's moment estimates
+    are still noisy.
+
+    Parameters
+    ----------
+    t : int
+        Step number, starting at 1.
+    T_w : int
+        Number of warmup steps; ``eta`` peaks at 1 when ``t = T_w``.
+    T : int
+        Total number of steps; ``eta`` is 0 at ``t = T``, negative after.
+
+    Returns
+    -------
+    float
+        Multiplier in ``[0, 1]`` for ``1 <= t <= T``.
+
+    Examples
+    --------
+    >>> [linear_warmup_decay(t, T_w=100, T=1000) for t in (50, 100, 550, 1000)]
+    [0.5, 1.0, 0.5, 0.0]
+    """
     return t / T_w if t <= T_w else (T - t) / (T - T_w)

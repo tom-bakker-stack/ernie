@@ -7,12 +7,40 @@ from fplot import plot, figure
 from prettytable import PrettyTable
 
 from nn.optim import adamW, linear_warmup_decay
-from util.benchmark import rosenbrock
 
+def rosenbrock(x: mx.array) -> mx.array:
+    """Rosenbrock function, a standard test problem for optimisers.
+
+    ``f(x) = sum_i [100 (x_{i+1} - x_i^2)^2 + (1 - x_i)^2]`` for ``i = 1 .. n-1``.
+    The minimum ``f = 0`` is at ``x = (1, ..., 1)``, inside a long, curved,
+    flat valley along ``x_{i+1} = x_i^2`` (Rosenbrock, 1960).
+
+    Parameters
+    ----------
+    x : mx.array
+        Points of shape ``(n, ...)``, with ``n >= 2``; axis 0 holds the
+        coordinates, the other axes index the points (e.g. a grid).
+
+    Returns
+    -------
+    mx.array
+        Values of shape ``x.shape[1:]``; never negative.
+
+    Examples
+    --------
+    >>> rosenbrock(mx.array([1.0, 1.0])).item()
+    0.0
+    >>> rosenbrock(mx.array([0.0, 0.0])).item()
+    1.0
+    >>> rosenbrock(mx.zeros((3, 4, 5))).shape
+    (4, 5)
+    """
+    return (100 * ( x[1:] - x[:-1]**2 )**2 + (1 - x[:-1])**2).sum(axis=0)
 
 # All settings of one run; a CLI can later build this from its arguments
 @dataclass(frozen=True)
 class Config:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     theta0: tuple[float, float] = (-1.2, 1.0)  # standard start (Moré, Garbow & Hillstrom, 1981)
     dtype: mx.Dtype = mx.float32
     T: int = 5000
@@ -30,6 +58,7 @@ class Config:
 
 # Run AdamW on the Rosenbrock function; returns the points visited, shape (steps + 1, 2)
 def run(cfg: Config) -> mx.array:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     # Linear warmup and decay setup
     eta = partial(linear_warmup_decay, T_w=cfg.T_w, T=cfg.T)
     # Freezing static params in optimizer
@@ -55,6 +84,7 @@ def run(cfg: Config) -> mx.array:
 
 # Three panels: path over the log heatmap, error per step, learning-rate schedule
 def plot_run(cfg: Config, path: mx.array):
+     # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     x, y = mx.linspace(*cfg.xlim, cfg.res), mx.linspace(*cfg.ylim, cfg.res)
     X, Y = mx.meshgrid(x, y)
     Z = rosenbrock(mx.stack([X, Y], axis=-1).T).T
@@ -87,6 +117,7 @@ def plot_run(cfg: Config, path: mx.array):
 
 # Table of the start, the final point and the optimum: theta, f(theta) and distance to x*
 def report(path: mx.array) -> str:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     x_star = mx.array([1.0, 1.0])
     t = PrettyTable(["point", "theta", "f(theta)", "|theta - x*|"], align="r")
     t.align["point"] = "l"
@@ -98,6 +129,7 @@ def report(path: mx.array) -> str:
 
 # Entry point: run, print the report, then show or save the figure
 def main(cfg: Config = Config()) -> mx.array:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     path = run(cfg)
     print(report(path))
     fig = plot_run(cfg, path)

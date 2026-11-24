@@ -4,6 +4,7 @@ from typing import Any, Callable, ClassVar, cast, dataclass_transform
 # Activation type
 Activation = Callable[[mx.array], mx.array]
 
+# Type for generating weights of a model
 Generator = Callable[[int, int, mx.Dtype, int], mx.array]
 
 @dataclass_transform(kw_only_default=True)
@@ -26,6 +27,7 @@ class Params(dict):
     >>> sorted(p), p.W.shape, p.b
     (['W'], (2,), None)
     """
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
 
     _defaults: ClassVar[dict[str, Any]] = {}
 
@@ -80,6 +82,7 @@ class Params(dict):
         | total |        |         |      9 |
         +-------+--------+---------+--------+
         """
+        # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
         from mlx.utils import tree_flatten
         from prettytable import PrettyTable
 

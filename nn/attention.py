@@ -125,5 +125,5 @@ def multi_head_attention(
     Z = scaled_dot_product_attention(*C, act=act, M=M)
     # The dimensions (head, tokens, head dimensions)
     (h, n, d_k) = Z.shape
-    # Multihead attention
+    # Multihead attention - NOTE: this is where it will go wrong with batching
     return Z.transpose(1, 0, 2).reshape(n, d_k*h) @ W_O + b_O
