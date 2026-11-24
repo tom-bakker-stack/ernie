@@ -1,9 +1,9 @@
 import mlx.core as mx
 from util.decorators import config_parse
-from nn.models import AttentionParams, LayerNormParams, LinearParams
+from nn.params import AttentionParams, LayerNormParams, LinearParams
 
 from nn.attention import multi_head_attention
-from nn.ffn import linear
+from nn.linear import linear
 from nn.layernorm import layer_norm
 
 

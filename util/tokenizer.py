@@ -44,6 +44,22 @@ class Tokenizer[E, G](ABC):
         """
         raise NotImplementedError()
 
+    @abstractmethod
+    def decode(self, ids: mx.array) -> E:
+        """Decode token ids back into raw input; the inverse of ``encode``.
+
+        Parameters
+        ----------
+        ids : mx.array
+            Token ids of shape ``(m,)``.
+
+        Returns
+        -------
+        E
+            Raw input, special tokens included.
+        """
+        raise NotImplementedError()
+
 class AutoTokenizer(Tokenizer[str, str]):
     """Pretrained Hugging Face tokenizer that returns MLX arrays.
 
@@ -96,3 +112,28 @@ class AutoTokenizer(Tokenizer[str, str]):
             Sub-word tokens.
         """
         return list(self._tokenizer.tokenize(X))
+
+    def decode(self, ids: mx.array, skip_special: bool = False) -> str:
+        """Decode token ids into text, merging sub-words such as ``##s``.
+
+        Parameters
+        ----------
+        ids : mx.array
+            Token ids of shape ``(m,)``.
+        skip_special : bool, default False
+            Drop special tokens such as ``[CLS]``, ``[SEP]``, ``[MASK]`` and ``[UNK]``.
+
+        Returns
+        -------
+        str
+            Decoded text; lowercase for an uncased model.
+
+        Examples
+        --------
+        >>> tok = AutoTokenizer("bert-base-uncased")
+        >>> tok.decode(tok.encode("The capital is [MASK]."))
+        '[CLS] the capital is [MASK]. [SEP]'
+        >>> tok.decode(tok.encode("Hello World"), skip_special=True)
+        'hello world'
+        """
+        return self._tokenizer.decode(ids.tolist(), skip_special_tokens=skip_special)

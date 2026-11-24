@@ -6,7 +6,7 @@ from nn.activation import softmax, GELU
 from nn.embedding import embedding
 from nn.layernorm import layer_norm
 from nn.encoder import encoder_block
-from nn.ffn import linear
+from nn.linear import linear
 
 # Download the vocab and load the tokenizer
 tokenizer = AutoTokenizer("bert-base-uncased")

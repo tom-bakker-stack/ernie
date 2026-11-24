@@ -1,32 +1,31 @@
 import mlx.core as mx
 from nn.util import kaiming
-from typing import NotRequired, TypedDict
-from nn.dtypes import Activation, Generator
-from nn.activation import softmax, GELU
+from nn.dtypes import Generator, Params
 
-class LinearParams(TypedDict):
-    """Keyword arguments of ``linear``.
+# Parameter trees of the nn functions: arrays only, so mx.grad can take them.
+# Access as attributes (p.W) or as a dict (p["W"], **p); see Params.
+# Non-array choices (act, eps, M) are passed at call time, e.g. from a model config.
+
+
+class LinearParams(Params):
+    """Parameters of ``linear``.
 
     Attributes
     ----------
     W : mx.array
         Weight of shape ``(d_in, d_out)``.
-    b : mx.array, optional
-        Bias broadcast to ``(..., d_out)``.
-    act : Activation, optional
-        Activation applied to the output.
+    b : mx.array or None, default None
+        Bias broadcast to ``(..., d_out)``; ``None`` leaves the key out.
     """
 
     W: mx.array
-    b: NotRequired[mx.array]
-    act: NotRequired[Activation]
+    b: mx.array | None = None
 
     @staticmethod
     def init(
         n_in: int,
         n_out: int,
         bias: bool = True,
-        act: Activation | None = None,
         generator: Generator = kaiming,
         dtype: mx.Dtype = mx.bfloat16
     ) -> LinearParams:
@@ -37,9 +36,7 @@ class LinearParams(TypedDict):
         n_in, n_out : int
             Input and output size.
         bias : bool, default True
-            Add a zero bias; otherwise the ``b`` key is left out.
-        act : Activation or None, default None
-            Activation applied to the output; ``None`` leaves the ``act`` key out.
+            Add a zero bias; otherwise ``b`` is ``None``.
         generator : Generator, default kaiming
             Initialiser of the weight, called as ``generator(n_in, n_out, dtype, 1)``.
         dtype : mx.Dtype, default mx.bfloat16
@@ -48,18 +45,16 @@ class LinearParams(TypedDict):
         Returns
         -------
         LinearParams
-            ``W`` of shape ``(n_in, n_out)``, and ``b`` of shape ``(n_out,)`` and ``act`` if set.
+            ``W`` of shape ``(n_in, n_out)``, and ``b`` of shape ``(n_out,)`` if ``bias``.
         """
-        p = LinearParams(W=generator(n_in, n_out, dtype, 1))
-        if bias:
-            p["b"] = mx.zeros((n_out,), dtype=dtype)
-        if act is not None:
-            p["act"] = act
-        return p
+        return LinearParams(
+            W=generator(n_in, n_out, dtype, 1),
+            b=mx.zeros((n_out,), dtype=dtype) if bias else None
+        )
 
 
-class EmbeddingParams(TypedDict):
-    """Keyword arguments of ``embedding``.
+class EmbeddingParams(Params):
+    """Parameters of ``embedding``.
 
     Attributes
     ----------
@@ -97,66 +92,57 @@ class EmbeddingParams(TypedDict):
         return EmbeddingParams(W=generator(vocab_size, d_model, dtype, 1))
 
 
-class LayerNormParams(TypedDict):
-    """Keyword arguments of ``layer_norm``.
+class LayerNormParams(Params):
+    """Parameters of ``layer_norm``; ``eps`` is passed at call time.
 
     Attributes
     ----------
     gamma, beta : mx.array
         Scale and shift of shape ``(d,)``.
-    eps : float, optional
-        Added to the variance for stability.
     """
 
     gamma: mx.array
     beta: mx.array
-    eps: NotRequired[float]
 
     @staticmethod
-    def init(
-        n_in: int,
-        eps: float = 1e-5,
-        dtype: mx.Dtype = mx.bfloat16
-    ) -> LayerNormParams:
+    def init(n_in: int, dtype: mx.Dtype = mx.bfloat16) -> LayerNormParams:
         """Identity parameters for ``layer_norm``: scale 1, shift 0.
 
         Parameters
         ----------
         n_in : int
             Size of the normalised (last) axis.
-        eps : float, default 1e-5
-            Added to the variance for stability.
         dtype : mx.Dtype, default mx.bfloat16
             Type of ``gamma`` and ``beta``.
 
         Returns
         -------
         LayerNormParams
-            ``gamma`` and ``beta`` of shape ``(n_in,)``, and ``eps``.
+            ``gamma`` and ``beta`` of shape ``(n_in,)``.
         """
         return LayerNormParams(
             gamma=mx.ones((n_in,), dtype=dtype),
-            beta=mx.zeros((n_in,), dtype=dtype),
-            eps=eps
+            beta=mx.zeros((n_in,), dtype=dtype)
         )
 
-class QKVParams(TypedDict):
-    """Keyword arguments of ``qkv_projection``.
+
+class QKVParams(Params):
+    """Parameters of ``qkv_projection``.
 
     Attributes
     ----------
     W_Q, W_K, W_V : mx.array
         Projections of shape ``(h, d_model, d_k)``.
-    b_Q, b_K, b_V : mx.array, optional
-        Biases of shape ``(h, 1, d_k)``.
+    b_Q, b_K, b_V : mx.array or None, default None
+        Biases of shape ``(h, 1, d_k)``; ``None`` leaves the key out.
     """
 
     W_Q: mx.array
     W_K: mx.array
     W_V: mx.array
-    b_Q: NotRequired[mx.array]
-    b_K: NotRequired[mx.array]
-    b_V: NotRequired[mx.array]
+    b_Q: mx.array | None = None
+    b_K: mx.array | None = None
+    b_V: mx.array | None = None
 
     @staticmethod
     def init(
@@ -177,7 +163,7 @@ class QKVParams(TypedDict):
             Size of the input embeddings.
         d_k : int
             Size of each head's queries, keys and values; usually ``d_model // h``.
-        bias : bool
+        bias : bool, default True
             Add zero biases; otherwise the ``b_*`` keys are left out.
         generator : Generator, default kaiming
             Initialiser of each weight, called as ``generator(d_model, d_k, dtype, h)``.
@@ -191,30 +177,26 @@ class QKVParams(TypedDict):
             ``b_Q``, ``b_K``, ``b_V`` of shape ``(h, 1, d_k)`` if ``bias``.
         """
         # reshape adds the head axis that generator drops when h == 1
-        qkv = QKVParams(**{f"W_{c}": generator(d_model, d_k, dtype, h).reshape(h, d_model, d_k) for c in "QKV"})
-        if bias:
-            for c in "QKV": qkv[f'b_{c}'] = mx.zeros((h, 1, d_k), dtype=dtype)
-        return qkv
+        W = lambda: generator(d_model, d_k, dtype, h).reshape(h, d_model, d_k)
+        b = lambda: mx.zeros((h, 1, d_k), dtype=dtype) if bias else None
+        return QKVParams(W_Q=W(), W_K=W(), W_V=W(), b_Q=b(), b_K=b(), b_V=b())
+
 
 class AttentionParams(QKVParams):
-    """Keyword arguments of ``multi_head_attention``; adds to ``QKVParams``.
+    """Parameters of ``multi_head_attention``; adds to ``QKVParams``.
+
+    ``act`` and the mask ``M`` are passed at call time.
 
     Attributes
     ----------
     W_O : mx.array
         Output projection of shape ``(h * d_k, d_model)``.
-    b_O : mx.array, optional
-        Output bias of shape ``(d_model,)``.
-    act : Activation, optional
-        Normalisation of the scores over the keys.
-    M : mx.array or float, optional
-        Additive mask broadcast to ``(h, n, n)``.
+    b_O : mx.array or None, default None
+        Output bias of shape ``(d_model,)``; ``None`` leaves the key out.
     """
 
     W_O: mx.array
-    b_O: NotRequired[mx.array]
-    act: NotRequired[Activation]
-    M: NotRequired[mx.array | float]
+    b_O: mx.array | None = None
 
     @staticmethod
     def init(
@@ -228,7 +210,7 @@ class AttentionParams(QKVParams):
         """Random parameters for ``multi_head_attention``.
 
         Builds the query, key and value projections with ``QKVParams.init``,
-        then adds the output projection and the softmax. ``M`` is not set.
+        then adds the output projection.
 
         Parameters
         ----------
@@ -248,25 +230,20 @@ class AttentionParams(QKVParams):
         Returns
         -------
         AttentionParams
-            ``QKVParams`` plus ``W_O`` of shape ``(h * d_k, d_model)``, ``b_O`` of
-            shape ``(d_model,)`` if ``bias``, and ``act = softmax``.
+            ``QKVParams`` plus ``W_O`` of shape ``(h * d_k, d_model)``, and
+            ``b_O`` of shape ``(d_model,)`` if ``bias``.
         """
-        # Initialise per parent class
-        #TODO: must figure out how to pipe M in to work with variable inputs will do this later
-        att = QKVParams.init(h, d_model, d_k, bias, generator, dtype)
+        qkv = QKVParams.init(h, d_model, d_k, bias, generator, dtype)
         # Output projection: concatenated heads (h * d_k) back to d_model
-        att['W_O'] = generator(h*d_k, d_model, dtype, 1)
-        if bias:
-            att["b_O"] = mx.zeros((d_model,), dtype=dtype)
-        # Setting activation with default softmax
-        att['act'] = softmax
-        return att
-        
-        
-        
+        return AttentionParams(
+            **qkv,
+            W_O=generator(h * d_k, d_model, dtype, 1),
+            b_O=mx.zeros((d_model,), dtype=dtype) if bias else None
+        )
 
-class EncoderParams(TypedDict):
-    """Keyword arguments of ``encoder_block``.
+
+class EncoderParams(Params):
+    """Parameters of ``encoder_block``.
 
     Attributes
     ----------
@@ -289,8 +266,8 @@ class EncoderParams(TypedDict):
         h: int,
         d_model: int,
         d_k: int,
+        d_ffn: int,
         bias: bool = True,
-        eps: float = 1e-12,
         generator: Generator = kaiming,
         dtype: mx.Dtype = mx.bfloat16
     ) -> EncoderParams:
@@ -301,13 +278,13 @@ class EncoderParams(TypedDict):
         h : int
             Number of attention heads.
         d_model : int
-            Size of the embeddings; the FFN hidden size is ``4 * d_model``.
+            Size of the embeddings.
         d_k : int
             Size of each head's queries, keys and values; usually ``d_model // h``.
+        d_ffn : int
+            Hidden size of the FFN; ``4 * d_model`` in BERT.
         bias : bool, default True
             Add zero biases to the attention and the FFN.
-        eps : float, default 1e-12
-            Variance offset of both layer norms; ``1e-12`` as in BERT.
         generator : Generator, default kaiming
             Initialiser of every weight matrix; the layer norms start at
             ``gamma = 1``, ``beta = 0``.
@@ -318,13 +295,12 @@ class EncoderParams(TypedDict):
         -------
         EncoderParams
             ``attn`` from ``AttentionParams.init``, ``ln1`` and ``ln2`` from
-            ``LayerNormParams.init``, and ``ffn1`` (with GELU) and ``ffn2`` from
-            ``LinearParams.init``.
+            ``LayerNormParams.init``, and ``ffn1`` and ``ffn2`` from ``LinearParams.init``.
         """
         return EncoderParams(
-            attn = AttentionParams.init(h=h, d_model=d_model, d_k=d_k, bias=bias, generator=generator, dtype=dtype),
-            ln1 = LayerNormParams.init(n_in=d_model, eps=eps, dtype=dtype),
-            ffn1 = LinearParams.init(n_in = d_model, n_out = 4*d_model, act=GELU, bias=bias, generator=generator, dtype=dtype),
-            ffn2 = LinearParams.init(n_in = 4*d_model, n_out = d_model, bias=bias, generator=generator, dtype=dtype),
-            ln2 = LayerNormParams.init(n_in=d_model, eps=eps, dtype=dtype),
+            attn=AttentionParams.init(h, d_model, d_k, bias, generator, dtype),
+            ln1=LayerNormParams.init(d_model, dtype),
+            ffn1=LinearParams.init(d_model, d_ffn, bias, generator, dtype),
+            ffn2=LinearParams.init(d_ffn, d_model, bias, generator, dtype),
+            ln2=LayerNormParams.init(d_model, dtype),
         )
