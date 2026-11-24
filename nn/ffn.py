@@ -8,10 +8,10 @@ from .dtypes import Activation
 def linear(
     X: mx.array,
     W: mx.array,
-    b: mx.array | float | None = None,
+    b: mx.array | float = 0,
     act: Activation | None = None,
 ) -> mx.array:
-    """Linear layer ``act(X @ W + b)``; ``b`` and ``act`` are optional.
+    """Linear layer ``act(X @ W + b)``.
 
     Parameters
     ----------
@@ -19,10 +19,10 @@ def linear(
         Input of shape ``(..., n_in)``.
     W : mx.array
         Weights of shape ``(n_in, n_out)``.
-    b : mx.array or float, optional
-        Bias, broadcast to ``(..., n_out)``.
-    act : Activation, optional
-        Activation applied to the output.
+    b : mx.array or float, default 0
+        Bias, broadcast to ``(..., n_out)``; ``0`` means no bias.
+    act : Activation or None, default None
+        Activation applied to the output; ``None`` returns ``X @ W + b``.
 
     Returns
     -------
@@ -40,8 +40,6 @@ def linear(
     [4.0, 4.0]
     """
     # Linear projection
-    y = X @ W
-    # Add bias if present
-    if b is not None: y = y + b
+    y = X @ W + b
     # Activation if present
     return y if act is None else act(y)

@@ -1,6 +1,6 @@
 import mlx.core as mx
 
-def PE(seq_len: int, d: int, n: int, dtype: mx.Dtype = mx.float32) -> mx.array:
+def PE(seq_len: int, d: int, n: int = 10_000, dtype: mx.Dtype = mx.float32) -> mx.array:
     """Sinusoidal positional encoding of shape ``(seq_len, d)``.
 
     ``PE[p, 2i] = sin(p / n^(2i/d))`` and ``PE[p, 2i+1] = cos(p / n^(2i/d))``.

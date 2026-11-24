@@ -48,13 +48,8 @@ def config_parse[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
         return fn(
             *args,
             **{k: v for k, v in kw.items()
-               # for the kw arguments filter based on occupied vars and 
-               # wheter function allows for kwargs
+               #  Not occupied and either room for keywords or in input vars
                 if k not in occ and (has_kw or k in vars)
             }
         )
     return wrapper 
-
-
-
-

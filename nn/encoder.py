@@ -1,6 +1,6 @@
 import mlx.core as mx
-from typing import Any
 from util.decorators import config_parse
+from nn.models import AttentionParams, LayerNormParams, LinearParams
 
 from nn.attention import multi_head_attention
 from nn.ffn import linear
@@ -8,7 +8,7 @@ from nn.layernorm import layer_norm
 
 
 @config_parse
-def _ffn(X: mx.array, ffn1: dict[str, Any], ffn2: dict[str, Any]) -> mx.array:
+def _ffn(X: mx.array, ffn1: LinearParams, ffn2: LinearParams) -> mx.array:
     """Position-wise feed-forward network, two linear layers."""
     return linear(linear(X, **ffn1), **ffn2)
 
@@ -16,11 +16,11 @@ def _ffn(X: mx.array, ffn1: dict[str, Any], ffn2: dict[str, Any]) -> mx.array:
 @config_parse
 def encoder_block(
     X: mx.array,
-    attn: dict[str, Any],
-    ln1: dict[str, Any],
-    ffn1: dict[str, Any],
-    ffn2: dict[str, Any],
-    ln2: dict[str, Any]
+    attn: AttentionParams,
+    ln1: LayerNormParams,
+    ffn1: LinearParams,
+    ffn2: LinearParams,
+    ln2: LayerNormParams
 ) -> mx.array:
     """Transformer encoder block (post-LN): attention and feed-forward, each with residual and layer norm.
 
@@ -30,11 +30,11 @@ def encoder_block(
     ----------
     X : mx.array
         Input of shape ``(n, d_model)``.
-    attn : dict
+    attn : AttentionParams
         Keyword arguments for ``multi_head_attention``.
-    ln1, ln2 : dict
+    ln1, ln2 : LayerNormParams
         Keyword arguments for ``layer_norm`` after attention and after the FFN.
-    ffn1, ffn2 : dict
+    ffn1, ffn2 : LinearParams
         Keyword arguments for the two ``linear`` layers of the FFN.
 
     Returns
