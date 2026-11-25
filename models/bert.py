@@ -18,11 +18,13 @@ from nn.layernorm import layer_norm
 
 # HF linear subtree {"weight", "bias"} -> LinearParams; HF stores (out, in), X @ W needs (in, out)
 def _linear(t: dict[str, mx.array]) -> LinearParams:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     return LinearParams(W=t["weight"].T, b=t["bias"])
 
 
 # HF layer-norm subtree {"gamma", "beta"} -> LayerNormParams
 def _layer_norm(t: dict[str, mx.array]) -> LayerNormParams:
+    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     return LayerNormParams(gamma=t["gamma"], beta=t["beta"])
 
 class PositionalEncodingParams(Params):
@@ -84,6 +86,7 @@ class BertConfig(EncoderConfig):
         IndexError
             If the checkpoint has fewer than ``n_layers`` layers.
         """
+        # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
         # Flat "a.b.0.c" names -> nested dicts; numeric parts become list indices
         w: dict[str, Any] = tree_unflatten(list(params.items()))  # type: ignore[assignment]
         emb, enc, cls = w["bert"]["embeddings"], w["bert"]["encoder"]["layer"], w["cls"]

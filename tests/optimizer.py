@@ -58,7 +58,6 @@ class Config:
 
 # Run AdamW on the Rosenbrock function; returns the points visited, shape (steps + 1, 2)
 def run(cfg: Config) -> mx.array:
-    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
     # Linear warmup and decay setup
     eta = partial(linear_warmup_decay, T_w=cfg.T_w, T=cfg.T)
     # Freezing static params in optimizer

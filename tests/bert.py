@@ -1,3 +1,4 @@
+# AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
 import mlx.core as mx
 import numpy as np
 import torch
@@ -65,7 +66,7 @@ def compare(a: str, b: str, config: BertConfig, params: BertParams) -> str:
 # Entry point: load once, compare on one sentence pair
 def main(a: str = "Where is the [MASK] located?",
          b: str = "It is next to the main campus building.",
-         config: BertConfig = BertConfig()) -> str:
+         config: BertConfig = BertConfig(dtype=mx.float32)) -> str:
     report = compare(a, b, config, load(config))
     print(f"A: {a}\nB: {b}\n{report}")
     return report
