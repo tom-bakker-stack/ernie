@@ -55,3 +55,8 @@ def softmax(x: mx.array, axis: int = -1) -> mx.array:
     e = mx.exp(x - x.max(axis=axis, keepdims=True))
     # Computing softmax
     return e / e.sum(axis=axis, keepdims=True)
+
+
+def tanh(x: mx.array) -> mx.array:
+    e2x = mx.exp(2 * x)
+    return (e2x - 1) / (e2x + 1)

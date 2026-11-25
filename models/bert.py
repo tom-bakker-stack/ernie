@@ -1,16 +1,17 @@
 import mlx.core as mx
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 from dataclasses import dataclass
 from functools import reduce
 from mlx.utils import tree_unflatten
 
+from models.util import * 
 from util.tokenizer import AutoTokenizer
 from util.pe import PE
 from nn.dtypes import Activation
 from nn.params import *
 from nn.embedding import embedding
-from nn.activation import softmax, GELU
+from nn.activation import tanh
 from nn.linear import linear
 from nn.attention import multi_head_attention
 from nn.layernorm import layer_norm
@@ -48,14 +49,9 @@ class BertParams(Params):
 
 
 @dataclass(frozen=True)
-class BertConfig:
-    vocab_size: int = 30522
-    n_layers: int = 12
-    h: int = 12
-    d_model: int = 768
-    d_ffn: int = 3072
-    dtype: mx.Dtype = mx.bfloat16
+class BertConfig(EncoderConfig):
     tokenizer: AutoTokenizer = AutoTokenizer("bert-base-uncased")
+    sep_id: int = 102
 
     @property
     def d_k(self) -> int:
@@ -133,3 +129,50 @@ class BertConfig:
                 ffn2=_linear(cls["seq_relationship"]),
             ),
         )
+
+class BertOut(NamedTuple):
+    cls: mx.array
+    seq: mx.array
+
+def token_types(X: mx.array, sep_id: int) -> mx.array:
+    """Segment id of each token: 0 up to and including the first ``[SEP]``, 1 after.
+
+    Parameters
+    ----------
+    X : mx.array
+        Token ids of shape ``(n,)``, e.g. ``[CLS] A [SEP] B [SEP]``.
+    sep_id : int
+        Id of the ``[SEP]`` token; ``102`` in ``bert-base-uncased``.
+
+    Returns
+    -------
+    mx.array
+        Segment ids of shape ``(n,)``, each 0 or 1.
+
+    Examples
+    --------
+    >>> token_types(mx.array([101, 5, 102, 7, 8, 102]), sep_id=102).tolist()
+    [0, 0, 0, 1, 1, 1]
+    """
+    is_sep = (X == sep_id).astype(mx.int32)
+    # Count of [SEP] strictly before each token; capped, as BERT has two segments
+    return mx.minimum(mx.cumsum(is_sep) - is_sep, 1)
+
+
+def bert(X: mx.array, params: BertParams, config: BertConfig) -> BertOut:
+    # Token type ids, before X becomes embeddings
+    T = token_types(X, config.sep_id)
+    # Embedding: word + position + token type, then layer norm
+    X = embedding(X, **params.embedding) + params.pe.W[:X.shape[0], :] \
+        + embedding(T, **params.token_type_embedding)
+    X = layer_norm(X, **params.ln_emb, eps=config.eps)
+    # Encoder Layers
+    X = reduce(lambda x, l: encoder(x, l, config=config), params.layers, X)
+    # MLM head
+    M = layer_norm(config.act(linear(X[1:, :], **params.mls.ffn)), **params.mls.ln, eps=config.eps)
+    M = config.prob_act(M @ params.embedding.W.T + params.mls.b_tok)
+    # NSP Head on the [CLS] vector
+    C = tanh(linear(X[0, :], **params.nsp.ffn1))
+    C = config.prob_act(linear(C, **params.nsp.ffn2))
+    # Return formatted array
+    return BertOut(C , M)
