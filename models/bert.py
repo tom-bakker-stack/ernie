@@ -1,5 +1,5 @@
 import mlx.core as mx
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
 
 from dataclasses import dataclass
 from functools import reduce
@@ -7,28 +7,12 @@ from mlx.utils import tree_unflatten
 
 from models.util import * 
 from util.tokenizer import AutoTokenizer
-from util.pe import PE
-from nn.dtypes import Activation
 from nn.params import *
 from nn.embedding import embedding
 from nn.activation import tanh
 from nn.linear import linear
-from nn.attention import multi_head_attention
 from nn.layernorm import layer_norm
 
-# HF linear subtree {"weight", "bias"} -> LinearParams; HF stores (out, in), X @ W needs (in, out)
-def _linear(t: dict[str, mx.array]) -> LinearParams:
-    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
-    return LinearParams(W=t["weight"].T, b=t["bias"])
-
-
-# HF layer-norm subtree {"gamma", "beta"} -> LayerNormParams
-def _layer_norm(t: dict[str, mx.array]) -> LayerNormParams:
-    # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
-    return LayerNormParams(gamma=t["gamma"], beta=t["beta"])
-
-class PositionalEncodingParams(Params):
-    W: mx.array
 
 class MLSHead(Params):
     ffn : LinearParams
@@ -39,16 +23,18 @@ class NSPHead(Params):
     ffn1: LinearParams
     ffn2: LinearParams
 
-
 class BertParams(Params):
     embedding: EmbeddingParams
     token_type_embedding: EmbeddingParams
-    pe: PositionalEncodingParams
+    pe: EmbeddingParams
     ln_emb: LayerNormParams
     layers: list[EncoderParams]
     mls: MLSHead
     nsp: NSPHead
 
+class BertOut(NamedTuple):
+    cls: mx.array
+    seq: mx.array
 
 @dataclass(frozen=True)
 class BertConfig(EncoderConfig):
@@ -93,9 +79,12 @@ class BertConfig(EncoderConfig):
 
         bias_shape = (self.h, 1, self.d_k)
 
-        # (out, in) -> (in, out) = (d_model, h * d_k), then split the columns per head
-        def heads(W: mx.array) -> mx.array:
-            return W.T.reshape(self.d_model, self.h, self.d_k).transpose(1, 0, 2)
+        # Loader for linear layer
+        _linear         = lambda t: LinearParams(W=t["weight"].T, b=t["bias"])
+        # Loader for layer normalisation
+        _layer_norm     = lambda t: LayerNormParams(gamma=t["gamma"], beta=t["beta"])
+        # Heads reshaper - (out, in) -> (in, out) = (d_model, h * d_k), then split the columns per head
+        heads           = lambda W: W.T.reshape(self.d_model, self.h, self.d_k).transpose(1, 0, 2)
 
         def encoder_params(l: dict[str, Any]) -> EncoderParams:
             q, k, v = (l["attention"]["self"][n] for n in ("query", "key", "value"))
@@ -119,7 +108,7 @@ class BertConfig(EncoderConfig):
         return BertParams(
             embedding=EmbeddingParams(W=emb["word_embeddings"]["weight"]),
             token_type_embedding=EmbeddingParams(W=emb["token_type_embeddings"]["weight"]),
-            pe=PositionalEncodingParams(W=emb["position_embeddings"]["weight"]),
+            pe=EmbeddingParams(W=emb["position_embeddings"]["weight"]),
             ln_emb=_layer_norm(emb["LayerNorm"]),
             layers=[encoder_params(enc[l]) for l in range(self.n_layers)],
             mls=MLSHead(
@@ -133,36 +122,9 @@ class BertConfig(EncoderConfig):
             ),
         )
 
-class BertOut(NamedTuple):
-    cls: mx.array
-    seq: mx.array
-
-def token_types(X: mx.array, sep_id: int) -> mx.array:
-    """Segment id of each token: 0 up to and including the first ``[SEP]``, 1 after.
-
-    Parameters
-    ----------
-    X : mx.array
-        Token ids of shape ``(n,)``, e.g. ``[CLS] A [SEP] B [SEP]``.
-    sep_id : int
-        Id of the ``[SEP]`` token; ``102`` in ``bert-base-uncased``.
-
-    Returns
-    -------
-    mx.array
-        Segment ids of shape ``(n,)``, each 0 or 1.
-
-    Examples
-    --------
-    >>> token_types(mx.array([101, 5, 102, 7, 8, 102]), sep_id=102).tolist()
-    [0, 0, 0, 1, 1, 1]
-    """
-    is_sep = (X == sep_id).astype(mx.int32)
-    # Count of [SEP] strictly before each token; capped, as BERT has two segments
-    return mx.minimum(mx.cumsum(is_sep) - is_sep, 1)
-
 
 def bert(X: mx.array, params: BertParams, config: BertConfig) -> BertOut:
+    mx.metal.start_capture("mlx_trace.gputrace")
     # Token type ids, before X becomes embeddings
     T = token_types(X, config.sep_id)
     # Embedding: word + position + token type, then layer norm
@@ -178,4 +140,6 @@ def bert(X: mx.array, params: BertParams, config: BertConfig) -> BertOut:
     C = tanh(linear(X[0, :], **params.nsp.ffn1))
     C = config.prob_act(linear(C, **params.nsp.ffn2))
     # Return formatted array
+    mx.eval(C, M)  # force GPU work inside the capture window (MLX is lazy)
+    mx.metal.stop_capture()
     return BertOut(C , M)

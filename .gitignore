@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Data
+data/*/
+
+# GPU traces
+TRACE.md
+mlx_trace.gputrace
+
+# DS store
+.DS_Store

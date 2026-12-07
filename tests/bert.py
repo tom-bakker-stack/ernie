@@ -64,10 +64,12 @@ def compare(a: str, b: str, config: BertConfig, params: BertParams) -> str:
 
 
 # Entry point: load once, compare on one sentence pair
-def main(a: str = "Where is the [MASK] located?",
-         b: str = "It is next to the main campus building.",
-         config: BertConfig = BertConfig(dtype=mx.float32)) -> str:
-    report = compare(a, b, config, load(config))
+def main(a: str = "The software engineer discovered a critical [MASK] leak in the production server.",
+         b: str = "To prevent a complete system [MASK], an emergency [MASK] was deployed before traffic spiked.",
+         config: BertConfig = BertConfig(dtype=mx.bfloat16)) -> str:
+    cfg = load(config)
+    report = compare(a, b, config, cfg)
+    print(f"Model Parameters:\n{cfg}")
     print(f"A: {a}\nB: {b}\n{report}")
     return report
 
