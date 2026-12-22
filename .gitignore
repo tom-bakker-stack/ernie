@@ -231,3 +231,5 @@ mlx_trace.gputrace
 
 # DS store
 .DS_Store
+# Local Claude Code settings
+.claude/

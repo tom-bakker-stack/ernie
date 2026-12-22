@@ -88,7 +88,7 @@ $$
 | `nn/` | The building blocks, as plain functions: `activation` (GELU, softmax, tanh), `attention` (QKV projections, scaled dot-product and multi-head attention), `embedding`, `layernorm`, `linear`, `optim` (AdamW, learning-rate schedule), `params` (parameter trees), `util` (Xavier and Kaiming initialisation) |
 | `models/` | `util.py`: the encoder layer and token types. `bert.py`: the full BERT with the masked-language-model and next-sentence heads, and the Hugging Face weight loader |
 | `util/` | The tokenizer interface (wrapping Hugging Face's `AutoTokenizer`) and sinusoidal positional encoding |
-| `data/`, `ernie.py` | Pre-training (in progress): MLM and NSP on English Wikipedia |
+| `data/` | Pre-training (in progress): MLM and NSP on English Wikipedia |
 | `tests/` | `bert.py`: the comparison with Hugging Face. `optimizer.py`: AdamW on Rosenbrock |
 
 Parameters are plain trees of arrays, so `mx.grad` can differentiate the whole model directly.
