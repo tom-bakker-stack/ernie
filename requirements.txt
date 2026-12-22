@@ -1,0 +1,14 @@
+# The model
+mlx==0.32.4
+numpy==2.5.5
+# Hugging Face reference model and weights (tests/bert.py)
+torch==2.15.0
+transformers==5.23.0
+huggingface_hub==2.4.0
+# Tables and figures in the tests
+prettytable==3.19.0
+fplot @ git+https://github.com/tom-bakker-stack/fplot.git
+# Pre-training data (ernie.py, data/)
+datasets==5.2.0
+nltk==3.10.4
+tqdm==4.70.1
