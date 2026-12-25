@@ -40,8 +40,8 @@ B: To prevent a complete system [MASK], an emergency [MASK] was deployed before 
 | check             | ernie   | HF      | result           |
 +-------------------+---------+---------+------------------+
 | token types       |         |         | True             |
-| NSP P(is next)    | 0.9992  | 0.9992  | rel err 7.25e-06 |
-| MLM probabilities |         |         | rel err 9.15e-04 |
+| NSP P(is next)    | 1.0000  | 0.9992  | rel err 8.01e-04 |
+| MLM probabilities |         |         | rel err 1.02e-02 |
 | MLM top-1 tokens  |         |         | 100% match       |
 | [MASK] at 7       | data    | data    | True             |
 | [MASK] at 20      | failure | failure | True             |

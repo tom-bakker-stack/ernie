@@ -63,7 +63,7 @@ class BertConfig(EncoderConfig):
         Returns
         -------
         BertParams
-            Embeddings, ``n_layers`` encoder blocks, the MLM head and the NSP head.
+            Embeddings, ``n_layers`` encoder blocks, the MLM head and the NSP head, cast to ``dtype``.
 
         Raises
         ------
@@ -74,7 +74,7 @@ class BertConfig(EncoderConfig):
         """
         # AI-generated: written by Claude Opus 5.5 (Anthropic), reviewed by the author
         # Flat "a.b.0.c" names -> nested dicts; numeric parts become list indices
-        w: dict[str, Any] = tree_unflatten(list(params.items()))  # type: ignore[assignment]
+        w: dict[str, Any] = tree_unflatten([(k, v.astype(self.dtype)) for k, v in params.items()])  # type: ignore[assignment]
         emb, enc, cls = w["bert"]["embeddings"], w["bert"]["encoder"]["layer"], w["cls"]
 
         bias_shape = (self.h, 1, self.d_k)
