@@ -124,7 +124,6 @@ class BertConfig(EncoderConfig):
 
 
 def bert(X: mx.array, params: BertParams, config: BertConfig) -> BertOut:
-    mx.metal.start_capture("mlx_trace.gputrace")
     # Token type ids, before X becomes embeddings
     T = token_types(X, config.sep_id)
     # Embedding: word + position + token type, then layer norm
@@ -140,6 +139,4 @@ def bert(X: mx.array, params: BertParams, config: BertConfig) -> BertOut:
     C = tanh(linear(X[0, :], **params.nsp.ffn1))
     C = config.prob_act(linear(C, **params.nsp.ffn2))
     # Return formatted array
-    mx.eval(C, M)  # force GPU work inside the capture window (MLX is lazy)
-    mx.metal.stop_capture()
     return BertOut(C , M)
